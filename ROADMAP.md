@@ -73,7 +73,7 @@ flowchart LR
 
 ## M2: Ops and integrations (next)
 
-- [ ] Docker image and systemd unit (good first task)
+- [x] Docker image and systemd unit
 - [ ] Provider usage-export adapters: OpenAI usage API, Anthropic admin usage API
 - [ ] Token usage from Realtime API frames (today: bytes and HMACs only)
 - [ ] Full-chain packs (`--full-chain`)

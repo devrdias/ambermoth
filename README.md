@@ -101,6 +101,24 @@ Run every other command as that user too, for example
 `/var/lib/ambermoth/secret.key`. The proxy reads `config.json` at start, so restart the service after editing it.
 It listens on 127.0.0.1:8787. It sees live API keys, so keep it off any other address.
 
+### Docker
+
+`ghcr.io/devrdias/ambermoth` is a static image for linux/amd64 and linux/arm64, tagged with the release number and
+`latest`. It runs as user 65532 and keeps the ledger and the key in the volume at `/data`.
+
+```sh
+docker volume create ambermoth
+docker run --rm -v ambermoth:/data ghcr.io/devrdias/ambermoth init
+docker run -d --name ambermoth --restart unless-stopped \
+  -v ambermoth:/data -p 127.0.0.1:8787:8787 ghcr.io/devrdias/ambermoth
+```
+
+Other commands run the same way, for example `docker run --rm -v ambermoth:/data ghcr.io/devrdias/ambermoth verify`.
+Inside the container the proxy listens on all addresses so the published port can reach it. It sees live API keys,
+so publish it on 127.0.0.1 as above, or on a private network. The image has no shell. To edit `config.json`, use a
+host directory in place of the volume: `sudo install -d -m 0700 -o 65532 -g 65532 /srv/ambermoth`, then
+`-v /srv/ambermoth:/data`. `docker stop` lets calls in flight finish and be recorded.
+
 ## Usage
 
 ```sh
