@@ -2,11 +2,11 @@
   "anchor_checks_skipped": false,
   "anchors": [
     {
-      "gen_time": "2026-03-01T00:08:00Z",
-      "ok": true,
-      "pinned": true,
+      "error": "token_file \"../elsewhere/anchor-8.tsr\" is not a plain file name",
+      "gen_time": "0001-01-01T00:00:00Z",
+      "ok": false,
+      "pinned": false,
       "seq": 8,
-      "signer": "Test TSA",
       "target_seq": 7,
       "tsa": "test"
     }
@@ -14,7 +14,9 @@
   "dropped_calls": 7,
   "entries": 9,
   "entries_lagging_over_24h": 0,
-  "errors": [],
+  "errors": [
+    "anchor seq 8: token_file \"../elsewhere/anchor-8.tsr\" is not a plain file name"
+  ],
   "first_seq": 0,
   "gaps": [
     {
@@ -31,11 +33,11 @@
     }
   ],
   "head_hash": "sha256:04348052760e2ee138a7cb190c471ff4e23444c8bc8f83782e27718c12d6f195",
-  "last_anchored_seq": 7,
+  "last_anchored_seq": -1,
   "last_seq": 8,
-  "max_anchor_lag_seconds": 480,
-  "max_anchor_lag_seq": 0,
+  "max_anchor_lag_seconds": -1,
+  "max_anchor_lag_seq": -1,
   "starts_at_genesis": true,
-  "unanchored_tail": 0,
+  "unanchored_tail": 8,
   "warnings": []
 }
