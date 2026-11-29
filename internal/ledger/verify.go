@@ -129,16 +129,17 @@ func (c entryRec) time() time.Time { return parseTS(c.ts) }
 
 // verifier holds the state of one Verify run.
 type verifier struct {
-	opt      VerifyOptions
-	r        *Report
-	n        int // lines seen, readable or not
-	recs     []entryRec
-	bySeq    map[int64]int // seq to index in recs; the last entry with a seq wins
-	anchors  []Entry       // anchor entries are few, so they are kept whole
-	prevHash string
-	prevSeq  int64 // -1 after an unreadable line
-	prevTime time.Time
-	intents  openIntents
+	opt        VerifyOptions
+	r          *Report
+	n          int // lines seen, readable or not
+	recs       []entryRec
+	bySeq      map[int64]int // seq to index in recs; the last entry with a seq wins
+	anchoredAt int           // index in recs of the last anchored entry, -1 when none
+	anchors    []Entry       // anchor entries are few, so they are kept whole
+	prevHash   string
+	prevSeq    int64 // -1 after an unreadable line
+	prevTime   time.Time
+	intents    openIntents
 }
 
 func newVerifier(opt VerifyOptions) *verifier {
@@ -147,7 +148,7 @@ func newVerifier(opt VerifyOptions) *verifier {
 	}
 	r := &Report{LastAnchoredSeq: -1, Errors: []string{}, Warnings: []string{}, Anchors: []AnchorResult{},
 		MaxAnchorLagSeconds: -1, MaxAnchorLagSeq: -1}
-	return &verifier{opt: opt, r: r, bySeq: map[int64]int{}, prevSeq: -1, intents: openIntents{}}
+	return &verifier{opt: opt, r: r, bySeq: map[int64]int{}, anchoredAt: -1, prevSeq: -1, intents: openIntents{}}
 }
 
 // add checks the next entry; e is nil for a line that is not a JSON object.
@@ -172,7 +173,7 @@ func (v *verifier) finish() *Report {
 		v.warnClockAhead(ar)
 	}
 	r.computeAnchorLag(v.recs)
-	r.UnanchoredTail = unanchoredTail(v.recs, r.LastAnchoredSeq)
+	r.UnanchoredTail = unanchoredTail(v.recs, v.anchoredAt)
 	r.Orphans = v.intents.orphans()
 	r.OrphanIntents = len(r.Orphans)
 	return r
@@ -258,6 +259,7 @@ func (v *verifier) checkAnchor(e Entry) {
 	}
 	if ar.OK && ar.TargetSeq > v.r.LastAnchoredSeq {
 		v.r.LastAnchoredSeq = ar.TargetSeq
+		v.anchoredAt = v.bySeq[ar.TargetSeq]
 	}
 	v.r.Anchors = append(v.r.Anchors, ar)
 }
@@ -312,12 +314,13 @@ func (v *verifier) warnClockAhead(ar AnchorResult) {
 	}
 }
 
-// unanchoredTail counts the entries after the last anchored seq, not
-// counting the anchor entries themselves.
-func unanchoredTail(recs []entryRec, lastAnchored int64) int {
+// unanchoredTail counts the entries after the one at index at, not counting
+// the anchor entries themselves. It goes by position, not by the seq field, so
+// an entry with a wrong seq is not counted as later than it is.
+func unanchoredTail(recs []entryRec, at int) int {
 	n := 0
-	for _, c := range recs {
-		if c.seq > lastAnchored && !c.anchor {
+	for _, c := range recs[at+1:] {
+		if !c.anchor {
 			n++
 		}
 	}
