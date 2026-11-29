@@ -728,6 +728,15 @@ segment ..." is part of the verifier's output, and the report it writes with `--
   count after the day lines: "N intents in this period have no call entry. A request that was sent and not
   recorded shows as export above ledger." It is a hint on the terminal. The `reconciliation` entry does not
   carry it.
+  `--provider anthropic --from-api` does the same with Anthropic's organization
+  usage report (`/v1/organizations/usage_report/messages`, daily buckets grouped
+  by model). The admin key is read from `$ANTHROPIC_ADMIN_KEY` or stdin and sent
+  as `x-api-key`; a workspace key is refused by the API. A row's input is
+  `uncached_input_tokens`, because the `input_tokens` of a Messages reply leave
+  out cache reads and writes and that is what the ledger records. Cache tokens
+  are not in the export. Failures and the period work as for OpenAI. The
+  endpoint is the one Anthropic now calls legacy, in favour of its usage and
+  cost analytics API.
 - `ambermoth report` prints a line with the count of intents that have no call entry, under the same filter as
   its totals, when there is at least one. The totals count `call` entries only.
 - `ambermoth alerts` — advisory only, phrased as "review this":

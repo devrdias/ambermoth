@@ -246,7 +246,7 @@ func (a *App) parseReconcileArgs(args []string) (*reconcileArgs, error) {
 	ra := &reconcileArgs{}
 	fs.StringVar(&ra.provider, "provider", "", "provider name as used by the proxy (required)")
 	fs.StringVar(&ra.csvPath, "csv", "", "usage export CSV: date,model,input_tokens,output_tokens")
-	fs.BoolVar(&ra.fromAPI, "from-api", false, "fetch the usage from the provider's API instead of a CSV (key in $OPENAI_ADMIN_KEY, or read from stdin)")
+	fs.BoolVar(&ra.fromAPI, "from-api", false, "fetch the usage from the provider's API instead of a CSV (key in $OPENAI_ADMIN_KEY or $ANTHROPIC_ADMIN_KEY, or read from stdin)")
 	fs.StringVar(&ra.from, "from", "", "with --from-api: first day, YYYY-MM-DD")
 	fs.StringVar(&ra.to, "to", "", "with --from-api: last day, YYYY-MM-DD inclusive")
 	fs.StringVar(&ra.saveExport, "save-export", "", "with --from-api: also write the fetched usage to this CSV file")
@@ -318,25 +318,17 @@ func (a *App) reconcile(s *ledger.Store, ra *reconcileArgs, fetched []byte) (led
 
 // fetchUsage gets the period's usage from the provider's API, and saves it when asked.
 func (a *App) fetchUsage(ctx context.Context, ra *reconcileArgs) ([]byte, error) {
-	if ra.provider != "openai" {
+	if ra.provider != "openai" && ra.provider != "anthropic" {
 		return nil, fmt.Errorf("no usage API for provider %q (use --csv)", ra.provider)
 	}
-	from, err := parseDay("from", ra.from)
+	from, to, err := ra.period()
 	if err != nil {
 		return nil, err
 	}
-	to, err := parseDay("to", ra.to)
+	src, err := a.usageSource(ra.provider)
 	if err != nil {
 		return nil, err
 	}
-	if to.Before(from) {
-		return nil, errors.New("--to is before --from")
-	}
-	key, err := a.adminKey("OPENAI_ADMIN_KEY", "OpenAI admin key")
-	if err != nil {
-		return nil, err
-	}
-	src := &usageapi.OpenAI{Key: key, Client: a.httpClient()}
 	raw, err := src.Export(ctx, from, to.AddDate(0, 0, 1))
 	if err != nil {
 		return nil, err
@@ -347,6 +339,31 @@ func (a *App) fetchUsage(ctx context.Context, ra *reconcileArgs) ([]byte, error)
 		}
 	}
 	return raw, nil
+}
+
+// period is the --from and --to days.
+func (ra *reconcileArgs) period() (from, to time.Time, err error) {
+	if from, err = parseDay("from", ra.from); err != nil {
+		return from, to, err
+	}
+	if to, err = parseDay("to", ra.to); err != nil {
+		return from, to, err
+	}
+	if to.Before(from) {
+		return from, to, errors.New("--to is before --from")
+	}
+	return from, to, nil
+}
+
+// usageSource is the provider's usage API, with its admin key from the
+// environment or stdin.
+func (a *App) usageSource(provider string) (usageapi.Source, error) {
+	if provider == "anthropic" {
+		key, err := a.adminKey("ANTHROPIC_ADMIN_KEY", "Anthropic admin key")
+		return &usageapi.Anthropic{Key: key, Client: a.httpClient()}, err
+	}
+	key, err := a.adminKey("OPENAI_ADMIN_KEY", "OpenAI admin key")
+	return &usageapi.OpenAI{Key: key, Client: a.httpClient()}, err
 }
 
 // adminKey returns the key in the environment variable, or reads one line

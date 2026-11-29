@@ -136,6 +136,7 @@ When you're asked to explain your usage:
 ```sh
 ambermoth reconcile --provider anthropic --csv usage-export.csv   # show nothing bypassed the ledger
 ambermoth reconcile --provider openai --from-api --from 2026-10-01 --to 2026-11-25   # same, from OpenAI's usage API
+ambermoth reconcile --provider anthropic --from-api --from 2026-10-01 --to 2026-11-25   # or from Anthropic's usage report
 ambermoth pack --from 2026-10-01 --to 2026-11-25 --provider anthropic --account org_123 --out pack.zip
 ```
 
