@@ -79,6 +79,46 @@ Using a coding agent? `ambermoth agent-prompt` prints instructions to paste into
 URLs, asks you for each call site's purpose and checks the result. `--machine` sets up the proxy as a
 service for every program on the machine instead.
 
+## Run as a service
+
+### systemd
+
+`contrib/ambermoth.service` runs the proxy as its own `ambermoth` user. The ledger and the key live in
+`/var/lib/ambermoth`, mode 0700, and nothing else on the machine is writable to it. From a release archive:
+
+```sh
+sudo install -m 0755 ambermoth /usr/local/bin/ambermoth
+sudo install -m 0644 contrib/ambermoth.sysusers.conf /etc/sysusers.d/ambermoth.conf
+sudo systemd-sysusers
+sudo install -d -m 0700 -o ambermoth -g ambermoth /var/lib/ambermoth
+sudo -u ambermoth env AMBERMOTH_DIR=/var/lib/ambermoth ambermoth init
+sudo install -m 0644 contrib/ambermoth.service /etc/systemd/system/ambermoth.service
+sudo systemctl enable --now ambermoth
+```
+
+Run every other command as that user too, for example
+`sudo -u ambermoth env AMBERMOTH_DIR=/var/lib/ambermoth ambermoth verify`. Back up
+`/var/lib/ambermoth/secret.key`. The proxy reads `config.json` at start, so restart the service after editing it.
+It listens on 127.0.0.1:8787. It sees live API keys, so keep it off any other address.
+
+### Docker
+
+`ghcr.io/devrdias/ambermoth` is a static image for linux/amd64 and linux/arm64, tagged with the release number and
+`latest`. It runs as user 65532 and keeps the ledger and the key in the volume at `/data`.
+
+```sh
+docker volume create ambermoth
+docker run --rm -v ambermoth:/data ghcr.io/devrdias/ambermoth init
+docker run -d --name ambermoth --restart unless-stopped \
+  -v ambermoth:/data -p 127.0.0.1:8787:8787 ghcr.io/devrdias/ambermoth
+```
+
+Other commands run the same way, for example `docker run --rm -v ambermoth:/data ghcr.io/devrdias/ambermoth verify`.
+Inside the container the proxy listens on all addresses so the published port can reach it. It sees live API keys,
+so publish it on 127.0.0.1 as above, or on a private network. The image has no shell. To edit `config.json`, use a
+host directory in place of the volume: `sudo install -d -m 0700 -o 65532 -g 65532 /srv/ambermoth`, then
+`-v /srv/ambermoth:/data`. `docker stop` lets calls in flight finish and be recorded.
+
 ## Usage
 
 ```sh

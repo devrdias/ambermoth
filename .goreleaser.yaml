@@ -21,10 +21,27 @@ archives:
       - goos: windows
         formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
-    files: [LICENSE, README.md]
+    files: [LICENSE, README.md, contrib/*]
 
 checksum:
   name_template: checksums.txt
+
+# Multi-arch image on ghcr.io. GoReleaser builds it in its publish phase, from the
+# binaries above; the Dockerfile only copies one in. A snapshot run builds one
+# image per platform and does not push.
+dockers_v2:
+  - id: ambermoth
+    ids: [ambermoth]
+    images: [ghcr.io/devrdias/ambermoth]
+    tags: ["{{ .Version }}", latest]
+    platforms: [linux/amd64, linux/arm64]
+    labels:
+      org.opencontainers.image.title: ambermoth
+      org.opencontainers.image.description: A tamper-evident ledger of your LLM API usage
+      org.opencontainers.image.source: https://github.com/devrdias/ambermoth
+      org.opencontainers.image.licenses: MIT
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
 
 # Release notes, grouped by Conventional Commit type. Types that do not change
 # the program are left out.

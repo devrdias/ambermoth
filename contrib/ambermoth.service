@@ -1,0 +1,50 @@
+[Unit]
+Description=ambermoth recording proxy
+Documentation=https://github.com/devrdias/ambermoth
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ambermoth
+Group=ambermoth
+Environment=AMBERMOTH_DIR=/var/lib/ambermoth
+ExecStart=/usr/local/bin/ambermoth proxy
+Restart=on-failure
+RestartSec=2
+# The proxy waits up to 30 s for calls in flight to be recorded after SIGTERM.
+TimeoutStopSec=40
+
+# The ledger and the master key live here; nothing else is writable.
+StateDirectory=ambermoth
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RemoveIPC=yes
+
+[Install]
+WantedBy=multi-user.target
