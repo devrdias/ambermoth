@@ -79,6 +79,28 @@ Using a coding agent? `ambermoth agent-prompt` prints instructions to paste into
 URLs, asks you for each call site's purpose and checks the result. `--machine` sets up the proxy as a
 service for every program on the machine instead.
 
+## Run as a service
+
+### systemd
+
+`contrib/ambermoth.service` runs the proxy as its own `ambermoth` user. The ledger and the key live in
+`/var/lib/ambermoth`, mode 0700, and nothing else on the machine is writable to it. From a release archive:
+
+```sh
+sudo install -m 0755 ambermoth /usr/local/bin/ambermoth
+sudo install -m 0644 contrib/ambermoth.sysusers.conf /etc/sysusers.d/ambermoth.conf
+sudo systemd-sysusers
+sudo install -d -m 0700 -o ambermoth -g ambermoth /var/lib/ambermoth
+sudo -u ambermoth env AMBERMOTH_DIR=/var/lib/ambermoth ambermoth init
+sudo install -m 0644 contrib/ambermoth.service /etc/systemd/system/ambermoth.service
+sudo systemctl enable --now ambermoth
+```
+
+Run every other command as that user too, for example
+`sudo -u ambermoth env AMBERMOTH_DIR=/var/lib/ambermoth ambermoth verify`. Back up
+`/var/lib/ambermoth/secret.key`. The proxy reads `config.json` at start, so restart the service after editing it.
+It listens on 127.0.0.1:8787. It sees live API keys, so keep it off any other address.
+
 ## Usage
 
 ```sh
