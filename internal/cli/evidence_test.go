@@ -83,6 +83,14 @@ func TestPackDefaultsToANamedFileInTheWorkingDirectory(t *testing.T) {
 	}
 }
 
+func TestPackFullChain(t *testing.T) {
+	t.Parallel()
+	h := recordedHarness(t)
+	out := h.workFile("full.zip")
+	h.check(t, runCase{args: []string{"pack", "--from", "2026-03-04", "--to", "2026-03-04", "--no-tsa", "--full-chain", "--out", out}, wantCode: cli.ExitOK, wantOut: "seq 0"})
+	h.check(t, runCase{args: []string{"verify-pack", out}, wantCode: cli.ExitOK, wantOut: "full chain: the segment starts at genesis"})
+}
+
 func TestPackWithATimestamp(t *testing.T) {
 	t.Parallel()
 	auth := tsatest.New(t)

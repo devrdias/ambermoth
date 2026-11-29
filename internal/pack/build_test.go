@@ -702,3 +702,83 @@ func TestBuildZipHoldsTheFilesInOrder(t *testing.T) {
 		t.Errorf("pack does not verify or lists %d files, want 10", len(m.Files))
 	}
 }
+
+// fullChainEnv is the ledger of TestBuildFromTheMiddle: a pack for days 5 to 6
+// would start at the anchor on seq 1.
+func fullChainEnv(t *testing.T) *env {
+	t.Helper()
+	e := newEnv(t)
+	e.keyEvent(0)
+	e.link(0, "eval", "git@host:r.git", "0123456789abcdef", "2026-01-02T00:00:00.000Z")
+	e.call(1, "anthropic", "prod")
+	e.anchor(1, 1)
+	e.call(5, "anthropic", "eval")
+	e.call(6, "anthropic", "eval")
+	e.anchor(6, 1)
+	e.call(8, "anthropic", "prod")
+	return e
+}
+
+func TestBuildFullChainStartsAtGenesis(t *testing.T) {
+	e := fullChainEnv(t)
+	o := period(e.opts(), 5, 6)
+	o.FullChain = true
+	m := e.build(o)
+
+	if m.Segment.FirstSeq != 0 || m.Segment.StartAnchored || !m.Segment.EndAnchored || m.Segment.LastSeq != 7 {
+		t.Errorf("segment = %+v, want seq 0 to 7, start at genesis, end anchored", m.Segment)
+	}
+	if got := seqsOf(segmentOf(t, o.Out)); !reflect.DeepEqual(got, []int64{0, 1, 2, 3, 4, 5, 6, 7}) {
+		t.Errorf("segment seqs = %v", got)
+	}
+	if m.ContextEntries != 0 {
+		t.Errorf("a segment from genesis has %d context entries, want 0", m.ContextEntries)
+	}
+	if m.Totals.All.Calls != 2 {
+		t.Errorf("totals count %d calls, want the 2 in the period", m.Totals.All.Calls)
+	}
+	r := e.verify(o.Out)
+	if !r.OK() {
+		t.Fatalf("pack does not verify: %v", r.Errors)
+	}
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "full chain") {
+		t.Errorf("verify-pack does not say it is a full chain: %v", r.Notes)
+	}
+}
+
+func TestBuildWithoutFullChainIsASegment(t *testing.T) {
+	e := fullChainEnv(t)
+	o := period(e.opts(), 5, 6)
+	e.build(o)
+	r := e.verify(o.Out)
+	if !r.OK() {
+		t.Fatal(r.Errors)
+	}
+	if n := strings.Join(r.Notes, "\n"); strings.Contains(n, "full chain") {
+		t.Errorf("a segment from seq 3 is called a full chain: %v", r.Notes)
+	}
+}
+
+func TestBuildFullChainWhenThePeriodAlreadyStartsAtGenesis(t *testing.T) {
+	e := newEnv(t)
+	e.call(1, "anthropic", "prod")
+	o := period(e.opts(), 1, 1)
+	o.FullChain = true
+	m := e.build(o)
+	if m.Segment.FirstSeq != 0 || m.Segment.StartAnchored {
+		t.Errorf("segment = %+v", m.Segment)
+	}
+	if r := e.verify(o.Out); !r.OK() {
+		t.Errorf("pack does not verify: %v", r.Errors)
+	}
+}
+
+func TestBuildRefusesASegmentLargerThanAPackMayHold(t *testing.T) {
+	e := fullChainEnv(t)
+	o := pack.WithMaxBytes(period(e.opts(), 5, 6), 600)
+	o.FullChain = true
+	err := mustFail(t, e, o)
+	if err == nil || !strings.Contains(err.Error(), "1 GiB") || !strings.Contains(err.Error(), "--full-chain") {
+		t.Errorf("error = %v, want it to say the pack is too large and to suggest dropping --full-chain", err)
+	}
+}

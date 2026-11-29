@@ -11,4 +11,5 @@ Ledger verification: OK
   anchors:   0 — nothing is anchored yet; run 'ambermoth anchor'
   gaps:      1 gap entries, 2 calls not recorded (fail-open)
   warning: the last 7 entries of the segment are not anchored (self-attested)
+  note: full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out
 --- stderr

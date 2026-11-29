@@ -34,6 +34,7 @@ func (a *App) parsePackArgs(args []string) (*packArgs, error) {
 	account := fs.String("account", "", "account / organisation identifier to print on the cover")
 	disclose := fs.String("disclose", "", "comma-separated seqs whose per-entry keys to disclose")
 	out := fs.String("out", "", "output zip (default evidence-pack-<from>-<to>.zip)")
+	fs.BoolVar(&pa.opts.FullChain, "full-chain", false, "start the pack at genesis, not at the last anchor before the period")
 	fs.BoolVar(&pa.noTSA, "no-tsa", false, "do not timestamp the manifest")
 	fs.Var(&pa.tsaCAs, "tsa-ca", "PEM file of an extra trusted TSA root (repeatable)")
 	fs.BoolVar(&pa.allowUnpinned, "allow-unpinned-tsa", false, "accept anchors from TSAs that do not chain to a pinned root")
@@ -59,8 +60,8 @@ func (a *App) parsePackArgs(args []string) (*packArgs, error) {
 	if pa.out == "" {
 		pa.out = fmt.Sprintf("evidence-pack-%s-%s.zip", *from, *to)
 	}
-	pa.opts = pack.Options{From: f, To: t.AddDate(0, 0, 1), Provider: *provider, Account: *account,
-		Disclose: seqs, AllowUnpinned: pa.allowUnpinned, Out: pa.out, Generator: a.generator()}
+	pa.opts.From, pa.opts.To, pa.opts.Provider, pa.opts.Account = f, t.AddDate(0, 0, 1), *provider, *account
+	pa.opts.Disclose, pa.opts.AllowUnpinned, pa.opts.Out, pa.opts.Generator = seqs, pa.allowUnpinned, pa.out, a.generator()
 	return pa, nil
 }
 

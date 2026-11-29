@@ -138,6 +138,8 @@ ambermoth reconcile --provider anthropic --csv usage-export.csv   # show nothing
 ambermoth pack --from 2026-10-01 --to 2026-11-25 --provider anthropic --account org_123 --out pack.zip
 ```
 
+Add `--full-chain` to pack the ledger from genesis instead of from the last anchor before the period.
+
 Write your explanation in `letter-template.md` and send the zip. Don't touch `summary.html`; the verifier
 re-renders it from the ledger and rejects any change. The reviewer runs:
 

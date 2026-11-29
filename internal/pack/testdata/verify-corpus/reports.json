@@ -35274,7 +35274,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 10331,
@@ -36862,6 +36864,7 @@
       }
     },
     "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out",
       "1 entr(ies) disclosed for sample checking: [2]"
     ],
     "OK": true,
@@ -37136,6 +37139,7 @@
       }
     },
     "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out",
       "1 entr(ies) disclosed for sample checking: [2]"
     ],
     "OK": true,
@@ -37331,7 +37335,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 9095,
@@ -37620,7 +37626,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 10258,
@@ -40448,7 +40456,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 12007,
@@ -41060,7 +41070,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 12007,
@@ -41405,7 +41417,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 11243,
@@ -42824,7 +42838,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 16878,
@@ -43427,6 +43443,7 @@
       }
     },
     "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out",
       "3 entr(ies) disclosed for sample checking: [2 3 31]"
     ],
     "OK": true,
@@ -44021,7 +44038,9 @@
         }
       }
     },
-    "Notes": null,
+    "Notes": [
+      "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+    ],
     "OK": true,
     "ReportHTML": {
       "bytes": 16848,
