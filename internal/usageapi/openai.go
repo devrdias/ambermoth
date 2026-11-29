@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -126,48 +125,13 @@ func (o *OpenAI) page(ctx context.Context, endpoint string, from, to time.Time, 
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(o.Key))
-	c := o.Client
-	if c == nil {
-		c = http.DefaultClient
-	}
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, errors.New(o.scrub(err.Error()))
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	body, err := get(o.Client, req, o.Key, "the usage API needs an admin key, not an ordinary API key")
 	if err != nil {
 		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, o.statusError(resp.StatusCode, body)
 	}
 	var p openAIPage
 	if err := json.Unmarshal(body, &p); err != nil {
 		return nil, fmt.Errorf("unreadable response: %w", err)
 	}
 	return &p, nil
-}
-
-// statusError describes a refused request. The body is the API's own message,
-// shortened, and the key is taken out in case the API repeats it.
-func (o *OpenAI) statusError(code int, body []byte) error {
-	msg := o.scrub(strings.TrimSpace(string(body)))
-	if len(msg) > 300 {
-		msg = msg[:300] + "..."
-	}
-	hint := ""
-	if code == http.StatusUnauthorized || code == http.StatusForbidden {
-		hint = " (the usage API needs an admin key, not an ordinary API key)"
-	}
-	return fmt.Errorf("HTTP %d%s: %s", code, hint, msg)
-}
-
-// scrub removes the key, and the bearer header form of it, from s.
-func (o *OpenAI) scrub(s string) string {
-	k := strings.TrimSpace(o.Key)
-	if k == "" {
-		return s
-	}
-	return strings.ReplaceAll(s, k, "[key]")
 }
