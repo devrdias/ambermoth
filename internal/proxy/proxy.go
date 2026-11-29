@@ -322,20 +322,39 @@ func truncateUTF8(s string, n int) string {
 	return s[:i] + truncMarker
 }
 
-// outOfRangeNote is added to the note of a call whose provider usage had a
-// count too large to record.
-const outOfRangeNote = "usage count out of range, ignored"
+// Notes added to a call whose usage could not be taken whole.
+const (
+	outOfRangeNote = "usage count out of range, ignored"
+	compressedNote = "compressed frames, usage not read"
+	oversizeNote   = "message too long, usage not read"
+)
 
-// recordedNote is the caller's note, followed by outOfRangeNote when a usage
-// count was left out. The result stays within maxNoteBytes.
+// usageNote is what the proxy says about a usage it could not take whole.
+func (u *usage) usageNote() string {
+	var notes []string
+	if u.OutOfRange {
+		notes = append(notes, outOfRangeNote)
+	}
+	if u.Compressed {
+		notes = append(notes, compressedNote)
+	}
+	if u.Oversize {
+		notes = append(notes, oversizeNote)
+	}
+	return strings.Join(notes, " ")
+}
+
+// recordedNote is the caller's note, followed by the usage note when there is
+// one. The result stays within maxNoteBytes.
 func (c *call) recordedNote(u *usage) string {
-	if !u.OutOfRange {
+	extra := u.usageNote()
+	if extra == "" {
 		return c.note
 	}
 	if c.note == "" {
-		return outOfRangeNote
+		return extra
 	}
-	return truncateUTF8(c.note, maxNoteBytes-1-len(outOfRangeNote)) + " " + outOfRangeNote
+	return truncateUTF8(c.note, maxNoteBytes-1-len(extra)) + " " + extra
 }
 
 // invalidPurposeNote adds the rejected header value to the caller's note. The
@@ -475,10 +494,13 @@ type upgradeConn struct {
 	inflight int        // Read and Write calls that have not counted their bytes yet
 	out      hash.Hash
 	n        int64
+	ws       wsParser // reads the upstream frames for usage; the bytes pass on as they are
+	used     usage
 }
 
 func newUpgradeConn(rwc io.ReadWriteCloser, p *Proxy, c *call) *upgradeConn {
 	u := &upgradeConn{rwc: rwc, p: p, c: c, out: hmac.New(sha256.New, c.entryKey)}
+	u.ws.u = &u.used
 	u.idle = sync.NewCond(&u.mu)
 	return u
 }
@@ -504,6 +526,7 @@ func (u *upgradeConn) Read(b []byte) (int, error) {
 	if n > 0 {
 		u.out.Write(b[:n])
 		u.n += int64(n)
+		u.ws.Write(b[:n])
 	}
 	u.end()
 	return n, err
@@ -535,7 +558,7 @@ func (u *upgradeConn) Close() error {
 		u.mu.Lock()
 		defer u.mu.Unlock()
 		u.c.reqDone = true
-		u.p.record(u.c, http.StatusSwitchingProtocols, false, &usage{}, u.out.Sum(nil), u.n, false)
+		u.p.record(u.c, http.StatusSwitchingProtocols, false, &u.used, u.out.Sum(nil), u.n, false)
 	})
 	u.p.mu.Lock()
 	delete(u.p.upgrades, u)

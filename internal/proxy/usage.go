@@ -14,6 +14,10 @@ type usage struct {
 	Model           string
 	// OutOfRange is set when a count was beyond maxCount and so left out.
 	OutOfRange bool
+	// Compressed is set when a WebSocket session used compressed frames, which are not read.
+	Compressed bool
+	// Oversize is set when a WebSocket message was too long to look at and so skipped.
+	Oversize bool
 }
 
 // maxCount is the largest integer an entry can hold (SPEC §3.1).
@@ -55,6 +59,32 @@ func (u *usage) absorbUsage(m map[string]any) {
 	u.Cached = u.largest(u.Cached, m, "cache_read_input_tokens")
 	u.Cached = u.largest(u.Cached, sub(m, "prompt_tokens_details"), "cached_tokens")
 	u.Cached = u.largest(u.Cached, sub(m, "input_tokens_details"), "cached_tokens")
+}
+
+// addUsage adds the usage object of one Realtime response. A session holds many
+// responses, and each reports its own tokens, so they add up.
+func (u *usage) addUsage(m map[string]any) {
+	if m == nil {
+		return
+	}
+	u.Reported = true
+	u.In = u.add(u.In, m, "input_tokens")
+	u.Out = u.add(u.Out, m, "output_tokens")
+	u.Cached = u.add(u.Cached, sub(m, "input_token_details"), "cached_tokens")
+}
+
+// add returns cur plus the count at m[k]. A sum that would be beyond maxCount is left out.
+func (u *usage) add(cur int64, m map[string]any, k string) int64 {
+	v, ok, tooBig := num(m, k)
+	u.OutOfRange = u.OutOfRange || tooBig
+	if !ok {
+		return cur
+	}
+	if v > maxCount-cur {
+		u.OutOfRange = true
+		return cur
+	}
+	return cur + v
 }
 
 // largest returns the largest of cur and the numeric values of keys in m.

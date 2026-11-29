@@ -405,9 +405,33 @@ A response with status `101 Switching Protocols` (e.g. the OpenAI Realtime API)
 is recorded as one `call` entry per connection, written when the connection
 closes: `status` 101, `endpoint` `realtime`, `transport` `websocket`,
 `bytes_in`/`prompt_hmac` over everything the client sent after the upgrade and
-`bytes_out`/`output_hmac` over everything the upstream sent. Frames are not
-parsed in v0.1, so `tokens_in`/`tokens_out` are 0 and `usage_reported` is
-false; billing reconciliation (§10) covers the token totals.
+`bytes_out`/`output_hmac` over everything the upstream sent. The bytes pass
+through unchanged.
+
+The proxy also reads the upstream's frames (RFC 6455) for token usage. For each
+complete text message with `type` `response.done` it adds `response.usage`
+`input_tokens`, `output_tokens` and `input_token_details.cached_tokens` to
+`tokens_in`, `tokens_out` and `cached_in`; a session has many responses, so
+they sum, unlike §6.3 streams. `usage_reported` is true once one such event has
+a usage object. The client's frames are not read. A message is kept for parsing
+up to 1 MiB.
+
+Reading stops, and what was counted so far stays, at a frame it cannot read:
+
+- A compressed frame (RSV1, permessage-deflate). The proxy appends
+  `compressed frames, usage not read` to `note`. Such a session is recorded by
+  bytes only unless the upstream sent `response.done` before the first
+  compressed frame.
+- A frame that breaks the protocol (masked, RSV2 or RSV3 set, a length with the
+  top bit set, a stray continuation, a new message inside a fragmented one).
+  No note.
+
+A text message over 1 MiB is skipped, the proxy appends
+`message too long, usage not read` to `note`, and reading goes on. A count
+beyond 2^53−1, or a sum that would pass it, is left out as in §6.3 and adds
+`usage count out of range, ignored`. Notes are joined by a space after the
+caller's own note, within 512 bytes. Billing reconciliation (§10) still covers
+what the proxy could not read.
 
 ### 6.6 Config checks
 
