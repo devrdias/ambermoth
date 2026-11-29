@@ -75,7 +75,7 @@ flowchart LR
 
 - [x] Docker image and systemd unit
 - [ ] Provider usage-export adapters: OpenAI usage API, Anthropic admin usage API
-- [ ] Token usage from Realtime API frames (today: bytes and HMACs only)
+- [x] Token usage from Realtime API frames (`response.done`; compressed sessions stay bytes only)
 - [ ] Full-chain packs (`--full-chain`)
 - [ ] Publish the pack format as its own versioned spec and invite other tools to emit it
 

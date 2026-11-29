@@ -22,3 +22,22 @@ func SSEUsage(chunks ...string) (in, out, cached int64, reported bool, model str
 	p.Flush()
 	return u.In, u.Out, u.Cached, u.Reported, u.Model
 }
+
+// Exported for the black-box tests in this directory.
+const MaxRealtimeMessage = maxWSMessage
+
+// WSResult is what the WebSocket frame parser extracted.
+type WSResult struct {
+	In, Out, Cached                       int64
+	Reported, Compressed, Oversize, OutOf bool
+}
+
+// WSUsage feeds chunks to the WebSocket frame parser and returns what it extracted.
+func WSUsage(chunks ...[]byte) WSResult {
+	var u usage
+	p := &wsParser{u: &u}
+	for _, c := range chunks {
+		p.Write(c)
+	}
+	return WSResult{u.In, u.Out, u.Cached, u.Reported, u.Compressed, u.Oversize, u.OutOfRange}
+}

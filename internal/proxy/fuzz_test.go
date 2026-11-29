@@ -80,3 +80,32 @@ func checkSSERange(t *testing.T, r sseResult) {
 		t.Fatalf("counts %+v without a usage object", r)
 	}
 }
+
+// FuzzWSUsage feeds the frame parser whatever an upstream could send: it never
+// panics, the result is the same however the bytes are cut into reads, and the
+// counts stay in the range an entry can hold.
+func FuzzWSUsage(f *testing.F) {
+	f.Add(wsText1(responseDone(20, 10, 8)), uint16(5), uint16(40))
+	f.Add(append(wsText1(responseDone(1, 2, 3)), wsText1(responseDone(4, 5, 6))...), uint16(17), uint16(90))
+	f.Add(append(wsFrame(wsText, false, false, []byte(`{"type":"resp`)), wsFrame(wsContinuation, true, false, []byte(`onse.done"}`))...), uint16(3), uint16(9))
+	f.Add(wsFrame(wsText, true, true, []byte("compressed")), uint16(1), uint16(2))
+	f.Add(wsFrame(wsPing, true, false, []byte("x")), uint16(0), uint16(0))
+	f.Add([]byte{0x81, 127, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, uint16(4), uint16(6))
+	f.Add([]byte{0x81, 0x80, 1, 2, 3, 4, 'x'}, uint16(2), uint16(3))
+	f.Add([]byte{}, uint16(0), uint16(0))
+	f.Fuzz(func(t *testing.T, data []byte, a, b uint16) {
+		whole := proxy.WSUsage(data)
+		i, j := cut(len(data), a, b)
+		if got := proxy.WSUsage(data[:i], data[i:j], data[j:]); got != whole {
+			t.Fatalf("cut at %d and %d changed the result: %+v, whole %+v", i, j, got, whole)
+		}
+		var bytewise [][]byte
+		for k := range data {
+			bytewise = append(bytewise, data[k:k+1])
+		}
+		if got := proxy.WSUsage(bytewise...); got != whole {
+			t.Fatalf("one byte at a time changed the result: %+v, whole %+v", got, whole)
+		}
+		checkSSERange(t, sseResult{in: whole.In, out: whole.Out, cached: whole.Cached, reported: whole.Reported})
+	})
+}
