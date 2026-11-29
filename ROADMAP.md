@@ -69,7 +69,7 @@ flowchart LR
 - [x] Write-ahead durability mode ([ADR-0004](docs/adr/0004-write-ahead-mode.md)): an `intent` entry is fsynced before the forward; `verify`, packs (`ambermoth-pack/2`), `report` and `reconcile` show the orphans
 - [x] Fuzz tests for the ledger line, TSA token and SSE parsers, and a review scope in [SECURITY.md](SECURITY.md)
 - [ ] External security review of the proxy
-- [ ] `make diagrams` regenerates the architecture images from the LikeC4 model (good first task)
+- [x] `make diagrams` regenerates the architecture images from the LikeC4 model (good first task)
 
 ## M2: Ops and integrations (next)
 
