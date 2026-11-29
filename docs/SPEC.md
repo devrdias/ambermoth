@@ -212,7 +212,7 @@ Written by `ambermoth link` — typically from CI on every eval-harness change.
 ### 4.6 `anchor`
 
 `target_seq`, `target_hash` (the anchored `entry_hash`), `tsa` (URL),
-`token_file` (relative path under `anchors/`), `token_sha256`, `gen_time`
+`token_file` (a plain file name: no `/`, `\`, NUL, and not `.` or `..`; the token is `anchors/<token_file>`), `token_sha256`, `gen_time`
 (the TSA's time, copied for readability — the token is authoritative).
 
 ### 4.7 `gap`
@@ -518,7 +518,7 @@ A verifier MUST check, in order, and report every failure (not stop at the first
    verified relative to its first line's `prev_hash`.
 3. Genesis. If present: seq 0, zero `prev_hash`, has `ledger_id`.
 4. Time sanity. `ts` non-decreasing beyond a 5 s tolerance (warning, not error).
-5. Anchors. For each `anchor` entry: token file present, `token_sha256`
+5. Anchors. For each `anchor` entry: `token_file` is a plain file name (§4.6), token file present, `token_sha256`
    matches, token parses, status granted, imprint equals the `entry_hash` of
    `target_seq` (which must be in the verified range), CMS signature valid over
    the TSTInfo with the embedded TSA certificate, and the certificate chains to
@@ -650,7 +650,8 @@ one with a zip entry whose name is not a plain relative path (a `..` or empty
 part, a leading `/`, a backslash), a name that appears twice, or an entry that
 is not a regular file (a symlink, say). `ambermoth pack` takes the token of an
 anchor entry only from a `token_file` that is a plain file name, and refuses
-one with a directory part. A line of
+one with a directory part. `verify` and `verify-pack` fail an anchor whose
+`token_file` has one (§8 step 5). A line of
 `ledger/segment.jsonl`, `ledger/context.jsonl` or `ledger/genesis.json` is at
 most 16 MiB; a longer one is a failed check that names the file and the line,
 not a command error.

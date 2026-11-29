@@ -456,7 +456,7 @@ func addAnchorTokens(files map[string][]byte, dir string, seg []ledger.Entry) er
 			continue
 		}
 		name := e.Str("token_file")
-		if !plainFileName(name) {
+		if !ledger.PlainFileName(name) {
 			return fmt.Errorf("anchor entry seq %d: token_file %q is not a plain file name", e.Seq(), name)
 		}
 		b, err := os.ReadFile(filepath.Join(dir, name))
@@ -466,11 +466,6 @@ func addAnchorTokens(files map[string][]byte, dir string, seg []ledger.Entry) er
 		files["anchors/"+name] = b
 	}
 	return nil
-}
-
-// plainFileName reports whether name is one file name, with no directory part.
-func plainFileName(name string) bool {
-	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00")
 }
 
 // addDisclosures adds the per-entry keys of the disclosed calls, which must be

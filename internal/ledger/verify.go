@@ -272,7 +272,10 @@ func (v *verifier) verifyAnchor(e Entry, ar *AnchorResult) error {
 	if target.hash != e.Str("target_hash") {
 		return errors.New("target_hash does not match the target entry")
 	}
-	tok, err := v.anchorToken(filepath.Base(e.Str("token_file")))
+	if !PlainFileName(e.Str("token_file")) {
+		return fmt.Errorf("token_file %q is not a plain file name", e.Str("token_file"))
+	}
+	tok, err := v.anchorToken(e.Str("token_file"))
 	if err != nil {
 		return errors.New("token file missing: " + e.Str("token_file"))
 	}
@@ -461,4 +464,10 @@ func checkLink(r *Report, e Entry, prevSeq int64, prevHash string) {
 	if e.Str("prev_hash") != prevHash {
 		r.errf("seq %d: prev_hash does not match previous entry_hash (chain broken)", seq)
 	}
+}
+
+// PlainFileName reports whether name is a file name with no directory part,
+// as an anchor's token_file must be (SPEC §4.6).
+func PlainFileName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00")
 }
