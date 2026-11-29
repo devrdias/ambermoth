@@ -562,7 +562,9 @@ exit 0
       }
     ]
   },
-  "notes": null,
+  "notes": [
+    "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out"
+  ],
   "ok": true,
   "warnings": [
     "the last 5 entries of the segment are not anchored (self-attested)"

@@ -545,7 +545,7 @@ A pack carries the orphans of its segment, and `verify-pack` recomputes them wit
 
 ## 9. Evidence pack (`ambermoth-pack/1`, `/2`)
 
-`ambermoth pack --from DATE --to DATE [--provider P] [--disclose seq,…] [--tsa URL] --out pack.zip`
+`ambermoth pack --from DATE --to DATE [--provider P] [--disclose seq,…] [--full-chain] [--tsa URL] --out pack.zip`
 
 ### 9.1 Segment selection
 
@@ -556,6 +556,20 @@ The pack contains a *contiguous* ledger segment so the reviewer can verify it:
   the period, or a later amendment that re-tags one of those calls), extended to
   include every `anchor` entry for that seq (one per TSA, so the pack carries
   independent timestamps) — or the head, reported as "end not anchored".
+
+With `--full-chain` the start is always genesis (seq 0), whatever anchors
+there are before the period. The end is chosen as above, and the period still
+decides what the totals count. The pack format does not change: a full chain
+is a segment whose `first_seq` is 0, and it has no `context.jsonl`, since
+nothing comes before it. `verify-pack` checks it as any segment, and adds the
+note `full chain: the segment starts at genesis (seq 0), so no ledger entry
+before it is left out` to a pack that verifies and starts at seq 0, whether
+or not it was built with `--full-chain`. `summary.html` is unchanged: it
+already says the start is genesis.
+
+`ambermoth pack` refuses to build when the ledger part of the pack (genesis,
+context and segment) is over the 1 GiB a pack may hold (§9.3), and says to use
+a shorter period, or to drop `--full-chain`.
 
 Both ends are therefore pinned to TSA time. Entries from other providers inside
 the segment are included (they are metadata only) but excluded from the

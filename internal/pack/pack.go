@@ -47,6 +47,7 @@ type Options struct {
 	Provider      string
 	Account       string
 	Disclose      []int64
+	FullChain     bool           // start the segment at genesis, not at the last anchor before the period
 	TSAs          []string       // timestamp manifest.json if set
 	Roots         *x509.CertPool // pinned TSA roots (trust.Pool); required
 	AllowUnpinned bool           // accept anchors whose TSA does not chain to Roots
@@ -54,7 +55,15 @@ type Options struct {
 	Generator     string
 	Client        *http.Client
 
-	verify verifyFunc // nil means ledger.VerifyReader; tests count the calls
+	verify   verifyFunc // nil means ledger.VerifyReader; tests count the calls
+	maxBytes int64      // what a pack may hold uncompressed; 0 means maxPackBytes
+}
+
+func (o Options) limit() int64 {
+	if o.maxBytes == 0 {
+		return maxPackBytes
+	}
+	return o.maxBytes
 }
 
 type verifyFunc func(io.Reader, ledger.VerifyOptions) (*ledger.Report, error)
@@ -121,12 +130,15 @@ func Build(ctx context.Context, s *ledger.Store, o Options) (*Manifest, error) {
 		return nil, err
 	}
 	defer src.close()
-	sp, err := src.chooseSpan()
+	sp, err := src.chooseSpan(o.FullChain)
 	if err != nil {
 		return nil, err
 	}
 	c, err := src.cutAt(sp, o.filter())
 	if err != nil {
+		return nil, err
+	}
+	if err := c.fits(o); err != nil {
 		return nil, err
 	}
 	files, disclosed, err := c.files(s, src, o.Disclose)
@@ -148,6 +160,20 @@ func Build(ctx context.Context, s *ledger.Store, o Options) (*Manifest, error) {
 		_, err := w.Write(files[name])
 		return err
 	})
+}
+
+// fits fails when the ledger lines of the pack are more than a pack may hold.
+// verify-pack refuses a larger one, so it is better to say so here.
+func (c *cut) fits(o Options) error {
+	n := c.segBytes + int64(len(c.context)) + int64(len(c.genesis))
+	if n <= o.limit() {
+		return nil
+	}
+	hint := "use a shorter period"
+	if o.FullChain {
+		hint = "drop --full-chain or use a shorter period"
+	}
+	return fmt.Errorf("the ledger part of the pack is %d bytes, and a pack holds at most 1 GiB uncompressed: %s", n, hint)
 }
 
 // source is a ledger file read for packing, verified from genesis. It keeps an
@@ -202,14 +228,19 @@ func (src *source) section(from, to int64) *io.SectionReader {
 	return io.NewSectionReader(src.f, from, to-from)
 }
 
-// chooseSpan picks the segment for the calls the filter matched.
-func (src *source) chooseSpan() (span, error) {
+// chooseSpan picks the segment for the calls the filter matched. With fullChain
+// it starts at genesis, whatever anchors come before the calls.
+func (src *source) chooseSpan(fullChain bool) (span, error) {
 	firstCall, lastCall, ok := src.ix.callRange()
 	if !ok {
 		return span{}, errors.New("no calls in the selected period")
 	}
 	last := src.ix.lastRelevantSeq(firstCall, lastCall)
-	return selectSpan(src.full.Anchors, src.ix.entries(), firstCall, last), nil
+	sp := selectSpan(src.full.Anchors, src.ix.entries(), firstCall, last)
+	if fullChain {
+		sp.start, sp.startAnchored = 0, false
+	}
+	return sp, nil
 }
 
 // segmentName is the zip entry holding the segment's lines.
@@ -1323,6 +1354,9 @@ func (c *packCheck) checkManifestTimestamp() {
 }
 
 func (c *packCheck) addNotes() {
+	if c.m.Segment.FirstSeq == 0 && c.r.OK() {
+		c.r.Notes = append(c.r.Notes, "full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out")
+	}
 	if n := c.r.Ledger.OrphanIntents; n > 0 {
 		c.r.Notes = append(c.r.Notes, OrphanLine(n))
 	}

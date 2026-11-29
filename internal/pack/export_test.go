@@ -32,3 +32,9 @@ func CountVerify(o Options, calls *[]int) Options {
 
 // MaxOrphansListed is how many orphan intents a pack lists.
 const MaxOrphansListed = maxOrphansListed
+
+// WithMaxBytes returns o with the most a pack may hold set to n.
+func WithMaxBytes(o Options, n int64) Options {
+	o.maxBytes = n
+	return o
+}

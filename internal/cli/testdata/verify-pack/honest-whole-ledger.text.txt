@@ -19,4 +19,5 @@ Ledger verification: OK
   gaps:      2 gap entries, 4 calls not recorded (fail-open)
   warning: 22 entries were first anchored more than 24h after their own timestamps (largest gap 6523h25m0s, seq 0): they are only proven to exist from their anchor time on
   warning: the last 5 entries of the segment are not anchored (self-attested)
+  note: full chain: the segment starts at genesis (seq 0), so no ledger entry before it is left out
 --- stderr
