@@ -67,11 +67,8 @@ One JSON object. Fields:
 
 A bucket holds `calls`, `tokens_in`, `tokens_out`, `cached_in`, `errors`,
 `retagged`, `by_endpoint`, `by_model`, `by_day`, `by_key`, `first`, `last` and
-`exemplars` (up to three entries of `seq`, `ts`, `model`, `prompt_hmac`,
-`output_hmac`). The totals count `call` entries of the segment that fall in the
-period and the provider filter, by the purpose each had after any amendment
-(SPEC §4.2, §4.3, §5). A reader MUST recompute them from the segment and
-compare; the sender's figures are a claim.
+`exemplars`. [Totals](#totals) says how they are counted. A reader MUST
+recompute them from the segment and compare; the sender's figures are a claim.
 
 Unknown manifest fields are allowed.
 
@@ -82,6 +79,45 @@ the first entry of the period, or at genesis, and ends at the earliest anchored
 entry at or after the last relevant entry, with every `anchor` entry for that
 seq, or at the head with `end_anchored` false. SPEC §9.1 has the rules, and
 `--full-chain` (start at genesis whatever the anchors).
+
+## Totals
+
+The reader and the writer count the same way, because the reader compares the
+canonical JSON of the two (SPEC §3.1). Every field of every bucket is there,
+with empty maps as `{}`, `exemplars` as `[]` and `first` and `last` as `""`
+where there is nothing to put in them.
+
+A call is counted when it is a `call` entry in the segment, its `provider`
+equals `provider_filter` (any provider when that is empty), and its `ts` is
+from 00:00 UTC of `period.from` up to but not including 00:00 UTC of the day
+after `period.to`. A `ts` that does not parse is outside every period. Entries
+of other types are never counted, and neither is an `intent`.
+
+The purpose a call counts under is its effective purpose (SPEC §4.3): the
+`purpose` it was written with, replaced in ledger order by the `new_purpose`
+of each later `amendment` whose `target_from` to `target_to` covers its seq. An
+amendment with no `new_purpose` changes nothing. It applies to a call before
+it, never after, and to every call in the segment, not only those that are
+counted. A call is `retagged` when its effective purpose is not the one it was
+written with.
+
+Each counted call is added to three buckets: `all`, `by_purpose` under its
+effective purpose, and `by_provider` under its `provider`. In a bucket:
+
+- `calls` goes up by one. `tokens_in`, `tokens_out` and `cached_in` go up by the call's
+  `tokens_in`, `tokens_out` and `cached_in`, taken as 0 when absent.
+- `errors` goes up when the call's `status` is 0 or 400 or more, and `retagged`
+  when the call is retagged.
+- `by_endpoint`, `by_model` and `by_key` count calls per `endpoint`, `model`
+  and `key_fp`. An absent value is counted under `""`. `by_day` counts per UTC
+  day of `ts`.
+- `first` and `last` are the `ts` strings of the first and the last counted
+  call of the bucket in ledger order, as written.
+- `exemplars` are the first three counted calls of the bucket in ledger order:
+  `seq`, `ts`, `model`, `prompt_hmac`, `output_hmac`.
+
+The `all` bucket exists when there are no calls, with zeros. `by_purpose` and
+`by_provider` hold a bucket only for a name with at least one call.
 
 ## pack/1 and pack/2
 
@@ -137,16 +173,12 @@ reference.
    unchanged.
 6. Zip them. Check the result with `ambermoth verify-pack`.
 
-The golden packs in `internal/pack/testdata/golden/` are known-good examples,
-and the verify corpus in `internal/ledger/testdata/verify-corpus/` has
-damaged ledgers a reader has to flag.
+The golden packs in `internal/pack/testdata/golden/` are known-good examples and
+the test for a second implementation of the totals. The verify corpus in
+`internal/ledger/testdata/verify-corpus/` has damaged ledgers a reader has to flag.
 
-## Not yet written down here
+## Left out
 
-- The counting rules for the totals (which purpose a retagged call counts
-  under, what `first`, `last` and `by_key` hold) are in SPEC §4 and §5 and in
-  the code of `internal/report`. A second implementation should take the golden
-  packs as its test.
 - The text of `LIMITS.md`, `VERIFY.md` and `letter-template.md` is whatever
   `ambermoth` writes. A reader only needs the files to be there.
 - The format is draft until the v1 freeze in the roadmap. After it, a change is
