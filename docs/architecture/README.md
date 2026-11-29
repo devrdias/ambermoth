@@ -31,4 +31,10 @@ npx playwright install chromium                                            # onc
 npx likec4@1.61.1 export png --flat -o docs/architecture/images docs/architecture
 ```
 
+Or, from the repo root:
+
+```sh
+make diagrams
+```
+
 `likec4 export png --seq` renders the dynamic views as UML sequence diagrams instead.
