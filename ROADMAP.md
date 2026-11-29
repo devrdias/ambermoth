@@ -78,7 +78,8 @@ flowchart LR
 - [x] The same for the Anthropic admin usage API (`$ANTHROPIC_ADMIN_KEY`; input is uncached input tokens, as the ledger records)
 - [x] Token usage from Realtime API frames (`response.done`; compressed sessions stay bytes only)
 - [x] Full-chain packs (`--full-chain`): the segment starts at genesis; `verify-pack` says so
-- [ ] Publish the pack format as its own versioned spec and invite other tools to emit it
+- [x] Publish the pack format as its own versioned spec: [docs/PACK-FORMAT.md](docs/PACK-FORMAT.md)
+- [ ] Invite other tools to emit it
 
 ## Gate 0: Validation (in progress)
 
