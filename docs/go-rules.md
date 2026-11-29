@@ -37,6 +37,7 @@ internal/ledger/       # entries, hash chain, store, verification
 internal/canon/        # canonical JSON
 internal/tsa/          # RFC 3161 requests and token verification
 internal/trust/        # pinned TSA roots
+internal/usageapi/     # providers' usage APIs, returned as the export CSV reconcile reads
 tools/                 # dev tools (rulecheck, crap, brand); not shipped
 examples/              # runnable examples
 ```

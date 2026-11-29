@@ -74,7 +74,8 @@ flowchart LR
 ## M2: Ops and integrations (next)
 
 - [x] Docker image and systemd unit
-- [ ] Provider usage-export adapters: OpenAI usage API, Anthropic admin usage API
+- [x] `reconcile --from-api` for OpenAI (organization usage API, admin key from the environment or stdin)
+- [ ] The same for the Anthropic admin usage API
 - [x] Token usage from Realtime API frames (`response.done`; compressed sessions stay bytes only)
 - [x] Full-chain packs (`--full-chain`): the segment starts at genesis; `verify-pack` says so
 - [ ] Publish the pack format as its own versioned spec and invite other tools to emit it
