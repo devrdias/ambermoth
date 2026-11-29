@@ -96,6 +96,7 @@ comes after v1.0 waits on the answer.
   - Until then both formats are draft and may change. Freeze when all of these hold:
   - the core security review is closed (below)
   - an independent verifier, written from SPEC.md and PACK-FORMAT.md alone, passes the golden packs and the stored old packs
+    - `tools/pyverify` is a first try, but its author had read the Go code. It needs someone who has not.
   - `reconcile --provider anthropic --from-api` has been run once against the live API
   - `ambermoth anchor` has been run once against DigiCert and its token verifies
 - [ ] `verify-pack` keeps verifying every v1 pack ever produced (tested for v0.1.0 to v0.10.0 packs; stays open until the v1 freeze)
