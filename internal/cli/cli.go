@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
@@ -49,7 +50,7 @@ Evidence
   pack                       build an evidence pack (zip)
   verify-pack <pack.zip>     verify a pack offline (for reviewers)
   check-sample               check original request/response against a disclosed entry
-  reconcile                  compare the ledger with a provider usage export (CSV)
+  reconcile                  compare the ledger with a provider usage export (CSV or API)
   alerts                     advisory anomaly checks (volume, concentration, new keys)
   report                     usage summary in the terminal
 
@@ -68,6 +69,8 @@ type Env struct {
 	Version string
 	// ReadSecret reads one line (an API key) without echoing it.
 	ReadSecret func() (string, error)
+	// HTTP is what commands that call a provider's API fetch with. Nil means a client with a timeout.
+	HTTP *http.Client
 }
 
 // App runs ambermoth commands.

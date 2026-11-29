@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,6 +29,7 @@ type harness struct {
 	dir    string
 	env    map[string]string
 	secret string
+	http   *http.Client // what the commands fetch with; nil is the default
 }
 
 func newHarness(t *testing.T) *harness {
@@ -50,6 +52,7 @@ func (h *harness) run(args ...string) (code int, stdout, stderr string) {
 		Logger:     discardLogger(),
 		Version:    "test",
 		ReadSecret: func() (string, error) { return h.secret, nil },
+		HTTP:       h.http,
 	})
 	code = app.Run(context.Background(), append(args, "--dir", h.dir))
 	return code, out.String(), errOut.String()

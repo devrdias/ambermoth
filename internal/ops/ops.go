@@ -282,11 +282,28 @@ func redactURL(u string) string {
 // Reconcile compares per-day token totals with a provider usage export CSV
 // (header: date,model,input_tokens,output_tokens) and records the result.
 func Reconcile(s *ledger.Store, provider, csvPath string, tolerance float64) (ledger.Entry, []string, error) {
-	if !(tolerance >= 0 && tolerance <= 1) {
-		return nil, nil, fmt.Errorf("invalid tolerance %v: want a fraction from 0 to 1 (0.02 is 2%%)", tolerance)
+	if err := checkTolerance(tolerance); err != nil {
+		return nil, nil, err
 	}
 	raw, err := os.ReadFile(csvPath)
 	if err != nil {
+		return nil, nil, err
+	}
+	return ReconcileExport(s, provider, raw, tolerance)
+}
+
+// checkTolerance refuses anything but a fraction from 0 to 1.
+func checkTolerance(tolerance float64) error {
+	if !(tolerance >= 0 && tolerance <= 1) {
+		return fmt.Errorf("invalid tolerance %v: want a fraction from 0 to 1 (0.02 is 2%%)", tolerance)
+	}
+	return nil
+}
+
+// ReconcileExport is Reconcile for an export already in memory, whether it
+// was read from a file or fetched from a usage API.
+func ReconcileExport(s *ledger.Store, provider string, raw []byte, tolerance float64) (ledger.Entry, []string, error) {
+	if err := checkTolerance(tolerance); err != nil {
 		return nil, nil, err
 	}
 	exp, err := readExport(raw)

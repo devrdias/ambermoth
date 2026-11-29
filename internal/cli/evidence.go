@@ -5,13 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/devrdias/ambermoth/internal/ledger"
 	"github.com/devrdias/ambermoth/internal/ops"
 	"github.com/devrdias/ambermoth/internal/pack"
 	"github.com/devrdias/ambermoth/internal/report"
+	"github.com/devrdias/ambermoth/internal/usageapi"
 )
 
 // packArgs is a parsed 'ambermoth pack' command line.
@@ -229,28 +233,144 @@ func sampleResult(given, ok bool) string {
 	return "DOES NOT MATCH"
 }
 
-func (a *App) cmdReconcile(_ context.Context, args []string) error {
+// reconcileArgs is a parsed 'ambermoth reconcile' command line.
+type reconcileArgs struct {
+	dir, provider, csvPath, saveExport string
+	tolerance                          float64
+	fromAPI                            bool
+	from, to                           string
+}
+
+func (a *App) parseReconcileArgs(args []string) (*reconcileArgs, error) {
 	fs, dir := a.newFlags("reconcile")
-	provider := fs.String("provider", "", "provider name as used by the proxy (required)")
-	csvPath := fs.String("csv", "", "usage export CSV: date,model,input_tokens,output_tokens (required)")
-	tol := fs.Float64("tolerance", 0.02, "allowed relative difference per day, from 0 to 1 (0.02 is 2%)")
+	ra := &reconcileArgs{}
+	fs.StringVar(&ra.provider, "provider", "", "provider name as used by the proxy (required)")
+	fs.StringVar(&ra.csvPath, "csv", "", "usage export CSV: date,model,input_tokens,output_tokens")
+	fs.BoolVar(&ra.fromAPI, "from-api", false, "fetch the usage from the provider's API instead of a CSV (key in $OPENAI_ADMIN_KEY, or read from stdin)")
+	fs.StringVar(&ra.from, "from", "", "with --from-api: first day, YYYY-MM-DD")
+	fs.StringVar(&ra.to, "to", "", "with --from-api: last day, YYYY-MM-DD inclusive")
+	fs.StringVar(&ra.saveExport, "save-export", "", "with --from-api: also write the fetched usage to this CSV file")
+	fs.Float64Var(&ra.tolerance, "tolerance", 0.02, "allowed relative difference per day, from 0 to 1 (0.02 is 2%)")
 	if _, err := parse(fs, args); err != nil {
-		return err
+		return nil, err
 	}
-	if *provider == "" || *csvPath == "" {
+	ra.dir = *dir
+	return ra, ra.check()
+}
+
+// check refuses flag combinations that do not make one command.
+func (ra *reconcileArgs) check() error {
+	if ra.fromAPI {
+		return ra.checkAPI()
+	}
+	if ra.from != "" || ra.to != "" || ra.saveExport != "" {
+		return errors.New("--from, --to and --save-export are for --from-api")
+	}
+	if ra.provider == "" || ra.csvPath == "" {
 		return errors.New("--provider and --csv are required")
 	}
-	s, _, err := a.open(*dir)
+	return nil
+}
+
+func (ra *reconcileArgs) checkAPI() error {
+	switch {
+	case ra.csvPath != "":
+		return errors.New("--csv and --from-api cannot be used together")
+	case ra.from == "" || ra.to == "":
+		return errors.New("--from and --to are required with --from-api")
+	case ra.provider == "":
+		return errors.New("--provider is required")
+	}
+	return nil
+}
+
+func (a *App) cmdReconcile(ctx context.Context, args []string) error {
+	ra, err := a.parseReconcileArgs(args)
 	if err != nil {
 		return err
 	}
-	e, lines, err := ops.Reconcile(s, *provider, *csvPath, *tol)
+	s, _, err := a.open(ra.dir)
+	if err != nil {
+		return err
+	}
+	var raw []byte
+	if ra.fromAPI {
+		if raw, err = a.fetchUsage(ctx, ra); err != nil {
+			return err
+		}
+	}
+	e, lines, err := a.reconcile(s, ra, raw)
 	if err != nil {
 		return err
 	}
 	printLines(a.out, " ", lines)
 	_, _ = fmt.Fprintf(a.out, "reconciliation %s, recorded at seq %d\n", strings.ToUpper(e.Str("result")), e.Seq())
 	return nil
+}
+
+// reconcile compares the ledger with the CSV file, or with the usage fetched from the API.
+func (a *App) reconcile(s *ledger.Store, ra *reconcileArgs, fetched []byte) (ledger.Entry, []string, error) {
+	if ra.fromAPI {
+		return ops.ReconcileExport(s, ra.provider, fetched, ra.tolerance)
+	}
+	return ops.Reconcile(s, ra.provider, ra.csvPath, ra.tolerance)
+}
+
+// fetchUsage gets the period's usage from the provider's API, and saves it when asked.
+func (a *App) fetchUsage(ctx context.Context, ra *reconcileArgs) ([]byte, error) {
+	if ra.provider != "openai" {
+		return nil, fmt.Errorf("no usage API for provider %q (use --csv)", ra.provider)
+	}
+	from, err := parseDay("from", ra.from)
+	if err != nil {
+		return nil, err
+	}
+	to, err := parseDay("to", ra.to)
+	if err != nil {
+		return nil, err
+	}
+	if to.Before(from) {
+		return nil, errors.New("--to is before --from")
+	}
+	key, err := a.adminKey("OPENAI_ADMIN_KEY", "OpenAI admin key")
+	if err != nil {
+		return nil, err
+	}
+	src := &usageapi.OpenAI{Key: key, Client: a.httpClient()}
+	raw, err := src.Export(ctx, from, to.AddDate(0, 0, 1))
+	if err != nil {
+		return nil, err
+	}
+	if ra.saveExport != "" {
+		if err := os.WriteFile(ra.saveExport, raw, 0o644); err != nil {
+			return nil, err
+		}
+	}
+	return raw, nil
+}
+
+// adminKey returns the key in the environment variable, or reads one line
+// from stdin. It is never stored or printed.
+func (a *App) adminKey(envName, what string) (string, error) {
+	if k := strings.TrimSpace(a.env.Getenv(envName)); k != "" {
+		return k, nil
+	}
+	_, _ = fmt.Fprintf(a.env.Stderr, "%s (read from stdin, not stored): ", what)
+	k, err := a.env.ReadSecret()
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(k) == "" {
+		return "", fmt.Errorf("no %s: set $%s or give it on stdin", what, envName)
+	}
+	return strings.TrimSpace(k), nil
+}
+
+func (a *App) httpClient() *http.Client {
+	if a.env.HTTP != nil {
+		return a.env.HTTP
+	}
+	return &http.Client{Timeout: time.Minute}
 }
 
 func (a *App) cmdAlerts(_ context.Context, args []string) error {

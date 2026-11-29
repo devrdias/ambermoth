@@ -693,9 +693,25 @@ segment ..." is part of the verifier's output, and the report it writes with `--
 ## 10. Reconciliation and alerts
 
 - `ambermoth reconcile --provider P --csv usage.csv` — CSV with header
-  `date,model,input_tokens,output_tokens` (adapters for each provider's export
-  format are tracked as issues). Per-day totals are compared with a tolerance
+  `date,model,input_tokens,output_tokens` (an adapter for another provider's
+  export format is a conversion to this). Per-day totals are compared with a tolerance
   (default 2%); the result is appended as a `reconciliation` entry.
+  `ambermoth reconcile --provider openai --from-api --from DAY --to DAY
+  [--save-export usage.csv]` fetches the same figures from OpenAI's
+  organization usage API instead. It needs an admin key, which it reads from
+  `$OPENAI_ADMIN_KEY` or, when that is empty, from one line on stdin; the key
+  is never stored, written to the ledger or printed. The days are UTC, from
+  `--from` to `--to` inclusive. The command asks for daily buckets grouped by
+  model from `/organization/usage/completions` and `/organization/usage/embeddings`,
+  following `next_page` until `has_more` is false, and adds `input_tokens` and
+  (completions only) `output_tokens`. OpenAI's `input_tokens` include cached
+  tokens, as the ledger's `tokens_in` do. Other call classes (images, audio,
+  moderations and so on) are not fetched, so a ledger that has tokens in them
+  shows as ledger above export. The rows are turned into the CSV above and
+  compared as any export: `source_sha256` is the hash of that CSV, which
+  `--save-export` writes so the figure can be checked later. `--csv` and
+  `--from-api` cannot be used together. A reply other than HTTP 200, a cursor
+  that repeats, or a period with no usage fails the run and appends nothing.
   The period is the export's first to last day, inclusive. Every day in it is
   compared, including a day with provider calls in the ledger and no row in the
   export: that day counts as export totals of zero, so it is a mismatch unless
