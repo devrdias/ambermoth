@@ -93,7 +93,7 @@ comes after v1.0 waits on the answer.
 ## v1.0: Stable (goal)
 
 - [ ] Ledger format v1 and pack format v1 frozen: any change after this is a major version
-- [ ] `verify-pack` keeps verifying every v1 pack ever produced
+- [ ] `verify-pack` keeps verifying every v1 pack ever produced (tested for v0.1.0 to v0.10.0 packs; stays open until the v1 freeze)
 - [ ] Core security review closed
 
 ---
