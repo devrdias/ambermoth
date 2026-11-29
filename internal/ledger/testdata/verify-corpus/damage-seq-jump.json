@@ -49,6 +49,6 @@
   "max_anchor_lag_seconds": 480,
   "max_anchor_lag_seq": 0,
   "starts_at_genesis": true,
-  "unanchored_tail": 2,
+  "unanchored_tail": 1,
   "warnings": []
 }

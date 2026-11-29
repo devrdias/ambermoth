@@ -526,7 +526,8 @@ A verifier MUST check, in order, and report every failure (not stop at the first
    Entries whose `ts` is later than the `genTime` anchoring them (beyond
    tolerance) are flagged.
 6. Coverage and anchor lag. Report the number of trailing entries not yet
-   anchored and, for every anchored entry, its *lag*: the earliest TSA
+   anchored (the entries after the last anchored one, anchor entries not counted, by
+   position in the file and not by their `seq`) and, for every anchored entry, its *lag*: the earliest TSA
    `genTime` of any anchor covering it minus its own `ts`. An entry is only
    proven to exist from that time on, so a ledger anchored once after weeks of
    writing proves little about when each call happened. The report gives the
