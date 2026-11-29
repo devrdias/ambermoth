@@ -80,7 +80,15 @@ a strict subset of RFC 8785 (JCS):
 - `true`, `false`, `null` as literals.
 
 A verifier MUST reject a line whose bytes differ from the canonical
-serialisation of its own parsed value.
+serialisation of its own parsed value, with one allowance: it first removes
+white space at the start and end of the line, and it skips a line that is
+empty after that. A ledger with CRLF line endings, trailing spaces or blank
+lines therefore verifies, as the same ledger would without them. White space
+inside a line is not allowed. The verify corpus and the golden packs pin this.
+Hashes cover the canonical form only, so the bytes outside it are not
+protected by the chain or by an anchor: two files that differ only in them
+verify alike. A pack holds each line that is not blank, ended by a newline: a CRLF becomes an LF and
+other white space at the ends of a line is kept (§9.2).
 
 ### 3.2 Hash encodings
 

@@ -162,8 +162,10 @@ reference.
 ## Writing a pack, in short
 
 1. Keep the ledger in `ambermoth-ledger/1` form.
-2. Pick the segment (above) and write it, byte for byte as it is in the
-   ledger, to `ledger/segment.jsonl`. Write the genesis line to
+2. Pick the segment (above) and write its lines to `ledger/segment.jsonl`,
+   as they are in the ledger and each ended by a newline. Blank lines are left
+   out and a CRLF becomes an LF (SPEC §3.1). A reader removes white space at
+   the ends of a line before it checks it, so a line may carry some. Write the genesis line to
    `ledger/genesis.json`.
 3. Copy the token of every anchor entry in the segment to the path its
    `token_file` names under `anchors/`.
