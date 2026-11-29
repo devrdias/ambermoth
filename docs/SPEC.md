@@ -512,7 +512,7 @@ different audiences). The `anchor` entry carries a `kind` field reserved for thi
 
 A verifier MUST check, in order, and report every failure (not stop at the first):
 
-1. Syntax. Each line parses; is canonical (§3.1); has the common fields.
+1. Syntax. Each line parses; is canonical (§3.1); has the common fields. A ledger with no entry at all is an error.
 2. Chain. `seq` contiguous from the first line; `prev_hash` links;
    recomputed `entry_hash` matches. A segment not starting at genesis is
    verified relative to its first line's `prev_hash`.
@@ -535,8 +535,9 @@ A verifier MUST check, in order, and report every failure (not stop at the first
    and warns when that number is not zero.
 7. Gaps. List all `gap` entries.
 8. Intents. Keep the `intent` entries (§4.9) that no `call` has completed yet, by `call_id`. A `call` that has
-   a `call_id` or an `intent_seq` closes one. It is an error when:
-   - the call lacks one of the two;
+   a `call_id` or an `intent_seq` closes one. A `call` with neither is a call from a proxy that does not write
+   ahead, and is fine. It is an error when:
+   - the call has one of the two but not the other;
    - `intent_seq` is not before the call;
    - `intent_seq` is not the `seq` of an open intent with the call's `call_id`. That covers a call that names an
      entry that is not an intent, an intent with another `call_id`, and an intent that was completed already;
